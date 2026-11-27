@@ -1,0 +1,18 @@
+{
+  "name": "tv-inicio",
+  "version": "1.0.0",
+  "description": "Launcher de vidrio, estilo Apple, para Samsung The Frame con TizenBrew. Abre las apps oficiales de la TV.",
+  "packageType": "app",
+  "appName": "Inicio",
+  "appPath": "index.html",
+  "serviceFile": "service.js",
+  "keys": [
+    "ArrowUp",
+    "ArrowDown",
+    "ArrowLeft",
+    "ArrowRight",
+    "Enter"
+  ],
+  "main": "main.js",
+  "license": "MIT"
+}
