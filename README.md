@@ -11,7 +11,7 @@ Basado en [dayltan-sudo/samsung-tv-launcher](https://github.com/dayltan-sudo/sam
 En TizenBrew: **Module Manager → Add GitHub Module** → escribe
 
 ```
-<tu-usuario>/tv-inicio@v1.0.0
+cronozero13/tv-inicio@1
 ```
 
 y abre **Inicio** desde la pantalla de TizenBrew.
