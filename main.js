@@ -225,7 +225,7 @@
     var key = el.dataset.key;
     if (key === '_custom') return openPanel(true);
     if (key === '_home') return goHome();
-    if (key === '_art') return toast('Modo Arte: da un toque corto al botón de encendido del control', false, 5500);
+    if (key === '_art') return artMode();
     var appId = el.dataset.appId, nameEl = el.querySelector('.name');
     var name = (state.pinned[key] && state.pinned[key].name) || (nameEl ? nameEl.textContent : 'la app');
     if (!appId) { toast(name + ' no está instalada. Búscala en la tienda Samsung.', true, 4200); return; }
@@ -234,6 +234,47 @@
     req('POST', '/launch/' + encodeURIComponent(appId), function (err, res) {
       if (err || !res || !res.ok) toast(name + ': ' + ((res && res.error) || 'no se pudo abrir'), true, 4500);
     });
+  }
+
+  // Modo Arte: habla directo con la app de arte de la TV (canal local ws://127.0.0.1:8001).
+  // Para probar desde un computador: index.html?tv=IP_DE_LA_TV
+  var TV_HOST = (function () {
+    var m = /[?&]tv=([0-9.]+)/.exec(location.search);
+    return m ? m[1] : '127.0.0.1';
+  })();
+  var artBusy = false;
+  function artMode() {
+    if (artBusy) return;
+    if (state.demo && TV_HOST === '127.0.0.1') { toast('Vista previa: aquí la TV pasaría a modo Arte'); return; }
+    var ws, done = false, sent = false, rid = 'inicio-' + Date.now();
+    artBusy = true;
+    toast('Pasando a modo Arte…', false, 2500);
+    function finish(err) {
+      if (done) return; done = true; artBusy = false;
+      try { ws.close(); } catch (e) {}
+      if (err) toast('Modo Arte: ' + err + '. Usa un toque corto al botón de encendido.', true, 5500);
+    }
+    function send() {
+      if (sent) return; sent = true;
+      ws.send(JSON.stringify({ method: 'ms.channel.emit', params: { event: 'art_app_request', to: 'host',
+        data: JSON.stringify({ request: 'set_artmode_status', value: 'on', id: rid, request_id: rid }) } }));
+    }
+    var timer = setTimeout(function () { finish('la TV no respondió'); }, 8000);
+    try {
+      ws = new WebSocket('ws://' + TV_HOST + ':8001/api/v2/channels/com.samsung.art-app?name=' + btoa('Inicio TV'));
+    } catch (e) { clearTimeout(timer); return finish('no se pudo conectar'); }
+    ws.onerror = function () { clearTimeout(timer); finish('no se pudo conectar'); };
+    ws.onmessage = function (ev) {
+      var msg, inner;
+      try { msg = JSON.parse(ev.data); } catch (e) { return; }
+      if (msg.event === 'ms.channel.ready') return send();
+      if (msg.event === 'ms.channel.connect') return setTimeout(send, 600); // por si no llega "ready"
+      if (msg.event === 'ms.channel.unauthorized') { clearTimeout(timer); return finish('la TV no dio permiso'); }
+      if (msg.event !== 'd2d_service_message') return;
+      try { inner = JSON.parse(msg.data); } catch (e) { return; }
+      if (inner.event === 'error') { clearTimeout(timer); return finish('error ' + (inner.error_code || '')); }
+      if (inner.event === 'art_mode_changed' || inner.event === 'set_artmode_status') { clearTimeout(timer); finish(null); }
+    };
   }
 
   function goHome() {
