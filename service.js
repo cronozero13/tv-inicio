@@ -83,7 +83,7 @@ function installedApps(cb) {
       for (var i = 0; i < list.length; i++) {
         var a = list[i];
         // Las apps de la tienda tienen IDs numéricos largos; así quedan fuera las del sistema.
-        if (a && a.show !== false && /^\d{10,}$/.test(String(a.id))) out.push({ id: String(a.id), name: String(a.name || a.id) });
+        if (a && /^\d{10,}$/.test(String(a.id))) out.push({ id: String(a.id), name: String(a.name || a.id) });
       }
       finish(out);
     }), safe(function () { finish(null); }));
@@ -130,13 +130,13 @@ function remember(pinned, extra) {
 function launch(appId, cb) {
   var done = false;
   var finish = safe(function (err) { if (done) return; done = true; cb(err); });
-  if (hasTizen) {
+  // Primero la API REST de la TV (probada en esta TV); si falla, la API de Tizen.
+  launchRest(appId, function (err) {
+    if (!err || !hasTizen) return finish(err);
     try {
-      tizen.application.launch(appId, safe(function () { finish(null); }), safe(function () { launchRest(appId, finish); }));
-      return;
-    } catch (e) { /* plan B */ }
-  }
-  launchRest(appId, finish);
+      tizen.application.launch(appId, safe(function () { finish(null); }), safe(function () { finish(err); }));
+    } catch (e) { finish(err); }
+  });
 }
 
 function launchRest(appId, cb) {
@@ -155,7 +155,9 @@ var handler = safe(function (req, res) {
 
   if (req.method === 'GET' && url === '/apps') {
     return installedApps(function (installed) {
-      resolvePinned(installed, safe(function (pinned) {
+      // Las apps fijas se confirman con la API REST de la TV (probado en Tizen 9);
+      // la lista de Tizen puede venir incompleta dentro de TizenBrew.
+      resolvePinned(null, safe(function (pinned) {
         var pinnedIds = {};
         PINNED.forEach(function (a) { a.ids.forEach(function (id) { pinnedIds[id] = true; }); });
         var extra = (installed || []).filter(function (a) { return !pinnedIds[a.id]; });
